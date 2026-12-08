@@ -1,0 +1,14 @@
+# Secrets : jamais dans Git
+.env
+config/*.env
+!config/*.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Exécution
+logs/
+exploration/

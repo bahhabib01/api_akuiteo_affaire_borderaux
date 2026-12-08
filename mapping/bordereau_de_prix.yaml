@@ -1,0 +1,81 @@
+# Mapping Akuiteo (lignes de devis / quotation lines) -> NAV OData Bordereau_de_prix
+#
+# Une ligne de sortie = une ligne d’un devis Akuiteo portant sur l’affaire demandée.
+# Chaque ligne source contient les champs de la ligne Akuiteo, plus :
+#   quotation.*  : l’en-tête du devis (number, state, date…)
+#   _etag, _type : calculés par le service (app/bordereau.py)
+# L’ordre des champs ci-dessous est l’ordre de sortie, identique à NAV.
+
+entity_set: Bordereau_de_prix
+key: Job_No
+
+value_maps:
+  # Mode de facturation de la ligne Akuiteo -> unité NAV. FT = forfait.
+  unit_of_measure:
+    FIXED_PRICE: FT
+    __default__: FT
+    __null__: FT
+
+fields:
+  '@odata.etag':
+    source: _etag
+    status: confirmé
+    note: 'ETag calculé (devis + ligne + date de modification), même forme que NAV.'
+
+  Job_No:
+    source: [projectId, quotation.projectId]
+    status: confirmé
+    note: 'Code de l’affaire (ex. AVV.13T.01).'
+
+  Job_Task_No:
+    source: [subPhase.code, phase.code, item.grouping]
+    status: à confirmer
+    note: 'Code de phase Akuiteo (ex. GT) ; si la ligne n’a pas de phase, regroupement de l’article (GT, IN…). NAV utilisait A, B, D…'
+
+  Line_Type:
+    const: Billable
+    status: confirmé
+    note: 'Une ligne de devis est facturable.'
+
+  Document_No:
+    source: [quotation.number, managementObjectId]
+    status: confirmé
+    note: 'Numéro du devis (ex. SO.FONDA2600001).'
+
+  Type:
+    source: _type
+    status: confirmé
+    note: 'Item si la ligne porte un article, sinon Text.'
+
+  'No':
+    source: [item.reference, itemId]
+    status: confirmé
+    note: 'Référence article Akuiteo (ex. GT0001, IN0016), via l’option LINE_ITEM.'
+
+  Description_for_sales_quote:
+    source: [name, item.name]
+    transform: [strip]
+    status: confirmé
+
+  Unit_of_Measure_Code:
+    source: billingMode
+    transform: ["map:unit_of_measure"]
+    status: à confirmer
+    note: 'Akuiteo ne renvoie pas d’unité : FT (forfait) déduit du mode de facturation FIXED_PRICE.'
+
+  Quantity:
+    source: quantity
+    type: number
+    status: confirmé
+
+  Unit_Price:
+    source: unitPrice
+    type: number
+    status: confirmé
+    note: 'Prix unitaire HT.'
+
+  Line_Amount:
+    source: [amountTotal, totalPrice]
+    type: number
+    status: confirmé
+    note: 'Montant HT de la ligne, remise déduite.'

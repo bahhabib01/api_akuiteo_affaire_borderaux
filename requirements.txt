@@ -1,0 +1,9 @@
+# Versions avec lesquelles les tests ont été validés
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+httpx==0.29.0
+pydantic==2.13.5
+pydantic-settings==2.16.3
+PyYAML==6.0.3
+tzdata==2026.6  # base des fuseaux horaires (indispensable sous Windows pour Europe/Paris)
+argon2-cffi==25.1.0  # hachage Argon2id des mots de passe Basic

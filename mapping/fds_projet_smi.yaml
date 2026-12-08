@@ -1,0 +1,230 @@
+# Mapping Akuiteo (affaire / project) -> NAV OData FDS_PROJET_SMI
+#
+# L’ordre des champs ci-dessous est l’ordre de sortie, identique à NAV.
+# status : confirmé = correspondance sûre ; à confirmer = proposition à valider avec le métier ;
+#          à compléter = pas d’équivalent identifié dans l’affaire Akuiteo (valeur par défaut NAV en attendant).
+# Pour trouver la bonne source : lancer scripts/explore_akuiteo.py, qui liste les champs et données
+# personnalisées (customData) réellement remplis dans Akuiteo.
+
+entity_set: FDS_PROJET_SMI
+key: No
+
+value_maps:
+  # Code d’état d’affaire Akuiteo (projectState.code) -> Job_Status NAV.
+  # À compléter avec les codes réels (voir scripts/explore_akuiteo.py, section "projectState").
+  job_status:
+    OPEN: Open
+    EN_COURS: Open
+    PLANNING: Planning
+    QUOTE: Quote
+    CLOSED: Closed
+    CLOS: Closed
+    CLOTURE: Closed
+    COMPLETED: Completed
+    __default__: Open
+    __null__: Open
+
+fields:
+  No:
+    source: [code, id]
+    status: confirmé
+    note: 'Numéro d’affaire Akuiteo (ex. 13T.26.002).'
+
+  Bill_to_Customer_No:
+    source: customer.code
+    status: confirmé
+    note: 'Code du client facturé (readOption CUSTOMER).'
+
+  Search_Description:
+    source: name
+    transform: [strip, upper]
+    max_length: 100
+    status: confirmé
+    note: 'Dans NAV, c’est la description en majuscules.'
+
+  Description:
+    source: name
+    transform: [strip]
+    max_length: 100
+    status: confirmé
+
+  Job_Status:
+    source: projectState.code
+    transform: ["map:job_status"]
+    status: à confirmer
+    note: 'Table job_status à compléter avec les codes d’état réels d’Akuiteo.'
+
+  Bill_to_Name:
+    source: customer.name
+    status: confirmé
+
+  Creation_Date:
+    source: [changeTracking.createdTime, projectStart]
+    type: date
+    status: confirmé
+
+  Closing_Date:
+    source: [productionEnd.actualDate, projectEnd]
+    type: date
+    status: à confirmer
+    note: 'Date de fin réelle de production, sinon fin d’affaire. Attention aux dates « 2099 » ou « 2999 » de fin prévue.'
+
+  Person_Responsible:
+    source: salesManager.code
+    status: à confirmer
+    note: 'Vide dans l’exemple NAV. Proposition : chargé d’affaires commercial.'
+
+  Job_Posting_Group:
+    const: AFFAIRE
+    status: à confirmer
+    note: 'Constante dans l’exemple NAV.'
+
+  Project_Manager:
+    template: "FONDAW2K\\{manager.code}"
+    status: à confirmer
+    note: 'NAV renvoie le login Windows (FONDAW2K\PRENOM.NOM). Vérifier que manager.code a ce format.'
+
+  Sell_to_Customer_No:
+    source: [endCustomer.code, customer.code]
+    status: à confirmer
+    note: 'Client final si renseigné, sinon client facturé.'
+
+  Sell_to_Name:
+    source: [endCustomer.name, customer.name]
+    status: à confirmer
+
+  Prescriber_Customer_No:
+    source: [customData.PRESCRIPTEUR, customer.code]
+    status: à confirmer
+    note: 'Pas de prescripteur standard dans Akuiteo ; donnée personnalisée probable.'
+
+  Prescriber_Name:
+    source: [customData.PRESCRIPTEUR_NOM, customer.name]
+    status: à confirmer
+
+  MyGeo_Order_No:
+    source: customData.MYGEO_ORDER_NO
+    status: à compléter
+    note: 'Donnée personnalisée à identifier.'
+
+  Internal_Job:
+    source: internal
+    type: boolean
+    status: confirmé
+
+  Bound_to_Job_No:
+    source: [previousProject.id, previousProjectId]
+    status: à confirmer
+    note: 'Affaire précédente (readOption PREVIOUS_PROJECT).'
+
+  Delivery_Address:
+    source: address.line1
+    transform: [strip]
+    max_length: 100
+    status: confirmé
+    note: 'Adresse de l’affaire (readOption ADDRESS, via /read).'
+
+  Delivery_Address_2:
+    source: [address.line2, address.line3]
+    transform: [strip]
+    max_length: 50
+    status: confirmé
+    note: 'line2, sinon line3.'
+
+  Delivery_Post_Code:
+    source: address.postalCode
+    transform: [strip]
+    max_length: 20
+    status: confirmé
+
+  Delivery_City:
+    source: address.city
+    transform: [strip]
+    max_length: 30
+    status: confirmé
+    note: 'Espaces en trop supprimés (Akuiteo renvoie par ex. "Marseille ").'
+
+  Delivery_Country_Region_Code:
+    source: [address.country.code, address.country]
+    transform: [strip, upper]
+    default: FR
+    status: confirmé
+    note: 'Pays vide dans Akuiteo → FR, comme NAV.'
+
+  Delivery_GPS_Latitude:
+    source: customData.GPS_LATITUDE
+    type: number
+    status: à compléter
+    note: 'L’adresse Akuiteo n’a pas de coordonnées GPS ; donnée personnalisée ou géocodage à prévoir.'
+
+  Delivery_GPS_Longitude:
+    source: customData.GPS_LONGITUDE
+    type: number
+    status: à compléter
+
+  Data_migration_job:
+    const: false
+    type: boolean
+    status: à confirmer
+
+  Global_Dimension_1_Code:
+    source: [entity.code, department.code]
+    status: à confirmer
+    note: 'Agence (31GT dans l’exemple). Vérifier si elle correspond à l’entité ou au département Akuiteo.'
+
+  Study_Type:
+    source: [customData.STUDY_TYPE, projectCategory.code]
+    status: à compléter
+    note: 'Type d’étude (DIV…). Catégorie d’affaire ou donnée personnalisée.'
+
+  Mission_Type:
+    source: customData.MISSION_TYPE
+    transform: [join_pipe]
+    status: à compléter
+    note: 'Missions séparées par « | » (ex. G2AVP|G2PRO).'
+
+  Blocked:
+    const: " "
+    status: à confirmer
+    note: 'NAV renvoie un espace quand l’affaire n’est pas bloquée.'
+
+  Geoloc_export_Error:
+    const: ""
+    status: à confirmer
+
+  Geoloc_Do_not_export:
+    const: false
+    type: boolean
+    status: à confirmer
+
+  Sales_Type:
+    source: customData.SALES_TYPE
+    status: à compléter
+
+  SOLSCORE_Presentation_to_Cust:
+    source: customData.SOLSCORE_PRESENTATION
+    status: à compléter
+
+  Total_WIP_Sales_Amount:
+    type: number
+    status: à compléter
+    note: 'Montant d’en-cours. Absent de l’affaire Akuiteo : nécessite d’autres API (ventes, temps).'
+
+  Schedule_Total_Cost:
+    type: number
+    status: à compléter
+
+  Usage_Total_Cost:
+    type: number
+    status: à compléter
+
+  Contract_Total_Price:
+    source: budget
+    type: number
+    status: à confirmer
+    note: 'Budget de l’affaire, à confirmer avec le contrôle de gestion.'
+
+  Contract_Invoiced_Price:
+    type: number
+    status: à compléter
+    note: 'Montant facturé : nécessite les factures de vente (/sales/invoices/search).'
